@@ -8,6 +8,7 @@
 </head>
 <body>
 	<div id="app" class="page-shell">
+		<!-- Header with the page title and the cart button. The button is disabled while the cart is empty and switches between the cart and the lessons. -->
 		<header class="site-header">
 			<p class="eyebrow">After-school learning</p>
 			<h1>Find a lesson that sparks curiosity.</h1>
@@ -22,6 +23,7 @@
 			<p v-if="loadError" role="alert">{{ loadError }}</p>
 
 			<section v-if="!displayCart" aria-label="Available after-school lessons">
+				<!-- Search form (challenge): the text is sent to the backend /lessons/search route, so the search is done on the server, not in the frontend. -->
 				<form class="lesson-search" @submit.prevent="searchLessons">
 					<label for="lesson-search-input">Search lessons, tutors, teachers, and locations</label>
 					<div class="lesson-search-controls">
@@ -52,6 +54,7 @@
 					</p>
 				</form>
 
+				<!-- Teacher dropdown (challenge): picking a teacher loads only that teacher's lessons from the backend. -->
 				<form class="lesson-controls" @submit.prevent>
 					<label for="teacher-select">View lessons by teacher</label>
 					<select id="teacher-select" v-model="selectedTeacherId" @change="showTeacherLessons">
@@ -66,6 +69,7 @@
 					Showing {{ teacherLessons.length }} lesson(s) taught by {{ selectedTeacherName }}.
 				</p>
 
+				<!-- Sort controls: choose price, availability, location or subject, and tick the box for increasing order. -->
 				<form class="lesson-controls" @submit.prevent>
 					<label for="sort-type">Sort lessons by</label>
 					<select id="sort-type" v-model="sortType">
@@ -80,8 +84,10 @@
 						In increasing order
 					</label>
 				</form>
+			<!-- Lesson cards: v-for shows one card per lesson, using the sorted list (which can also be search results or one teacher's lessons). -->
 			<div class="lesson-grid">
 				<article v-for="lesson in sortedLessons" :key="lesson.id" class="lesson-card">
+					<!-- Lesson image comes from the backend. If it fails to load, @error swaps it for a book icon instead. -->
 					<img
 				v-if="!imageErrors[lesson.id]"
 				class="lesson-image"
@@ -111,6 +117,7 @@
 								<dd>{{ lesson.spaces }}</dd>
 							</div>
 						</dl>
+						<!-- Add to Cart uses :disabled so it can't be clicked once a lesson has no spaces left. -->
 						<button type="button" :disabled="lesson.spaces <= 0" @click="addToCart(lesson)">
 							Add to Cart
 						</button>
@@ -119,6 +126,7 @@
 			</div>
 			</section>
 
+			<!-- Cart page, shown instead of the lessons when displayCart is true. It lists each lesson in the cart with its quantity and a Remove button. -->
 			<section v-else class="checkout" aria-labelledby="checkout-heading">
 				<h2 id="checkout-heading">Shopping Cart</h2>
 				<ul v-if="cart.length > 0">
@@ -130,6 +138,7 @@
 						</li>
 					</template>
 				</ul>
+				<!-- Checkout form: pattern checks the name is letters only and the phone is digits only. Place Order stays disabled until both are valid. -->
 				<form @submit.prevent="checkout">
 					<label for="customer-name">Name</label>
 					<input
@@ -162,9 +171,11 @@
 		</main>
 	</div>
 
+	<!-- Load Vue 3 from a CDN, then create the app below. -->
 	<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 	<script>
 		Vue.createApp({
+			// data() holds all the app state: the order form, cart, lessons, search, teacher and sort settings.
 			data() {
 				return {
 					order: {
@@ -195,6 +206,7 @@
 						
 				};
 			},
+			// created() runs when the app starts and loads the lessons and teachers from the backend.
 			created(){
 				this.fetchData().catch((error) => {
 					console.error(error);
@@ -206,9 +218,11 @@
 				});
 			},
 			computed: {
+				// Number of items in the cart, shown on the cart button.
 				numberOfItems() {
 					return this.cart.length;
 				},
+				// Picks which list to show (teacher lessons, search results or all lessons) and sorts it by the chosen field and direction.
 				sortedLessons() {
 					const direction = this.sortAscending ? 1 : -1;
 					let lessonsToSort = this.lessons;
@@ -236,16 +250,19 @@
 						return comparison * direction;
 					});
 				},
+				// Full name of the chosen teacher, used in the "taught by" message.
 				selectedTeacherName() {
 					const teacher = this.teachers.find((item) => item._id === this.selectedTeacherId);
 					return teacher ? `${teacher.firstName} ${teacher.lastName}` : '';
 				},
+				// Regex checks the name is letters only and the phone is numbers only, so checkout only works when both are valid.
 				customerInformationComplete() {
 					return /^[A-Za-z ]+$/.test(this.order.name.trim()) &&
 						/^[0-9]+$/.test(this.order.telephone.trim());
 				}
 			},
 			methods: {
+				// fetch with GET loads all the lessons from the backend.
 				async fetchData() {
 					const response = await fetch("https://backend-m01027489.onrender.com/lessons");
 					if (!response.ok) {
@@ -254,6 +271,7 @@
 					this.lessons = await response.json();
 					this.lessonsLoaded = true;
 				},
+				// Loads the list of teachers for the dropdown.
 				async fetchTeachers() {
 					const response = await fetch("https://backend-m01027489.onrender.com/teachers");
 					if (!response.ok) {
@@ -261,6 +279,7 @@
 					}
 					this.teachers = await response.json();
 				},
+				// Gets the chosen teacher's lessons from the backend. It clears the search first so the two filters don't mix.
 				async showTeacherLessons() {
 					this.teacherError = '';
 					// "All teachers" selected: go back to the full lesson list.
@@ -288,6 +307,7 @@
 						this.teacherError = 'Unable to load this teacher\'s lessons.';
 					}
 				},
+				// Sends the search text to the backend and shows what comes back. The search is done on the server, not here.
 				async searchLessons() {
 					const searchTerm = this.searchTerm.trim();
 					if (!searchTerm || this.searchInProgress) {
@@ -319,12 +339,14 @@
 						this.searchInProgress = false;
 					}
 				},
+				// Empties the search box and results so all lessons show again.
 				clearSearch() {
 					this.searchTerm = '';
 					this.searchedTerm = '';
 					this.searchResults = null;
 					this.searchError = '';
 				},
+				// fetch with PUT updates the spaces of a lesson in the database after an order.
 				async updateLesson(lesson) {
 					const response = await fetch(
 						`https://backend-m01027489.onrender.com/lessons/${encodeURIComponent(lesson._id)}`,
@@ -338,9 +360,11 @@
 						throw new Error(`Failed to update lesson availability: ${response.status}`);
 					}
 				},
+				// Counts how many times a lesson is in the cart.
 				lessonCopies(lessonId) {
 					return this.cart.filter((id) => id === lessonId).length;
 				},
+				// Adds the lesson to the cart and takes away one space, but only if there are spaces left.
 				addToCart(lesson) {
 					if (lesson.spaces > 0) {
 						this.orderConfirmed = false;
@@ -348,6 +372,7 @@
 						lesson.spaces -= 1;
 					}
 				},
+				// Takes one copy out of the cart and gives the space back. Goes back to the lessons if the cart is now empty.
 				removeFromCart(lessonId) {
 					const cartIndex = this.cart.indexOf(lessonId);
 					const lesson = this.lessons.find((item) => item.id === lessonId);
@@ -360,6 +385,7 @@
 						}
 					}
 				},
+				// fetch with POST saves the order, then PUT updates each lesson's spaces. When it's done it clears the cart and shows a confirmation.
 				async checkout() {
 					if (!this.customerInformationComplete || this.checkoutInProgress) {
 						return;
@@ -411,6 +437,7 @@
 						this.checkoutInProgress = false;
 					}
 				},
+				// Switches between the lessons page and the cart page (only if the cart has items).
 				toggleCart() {
 					if (this.numberOfItems > 0) {
 						this.displayCart = !this.displayCart;
